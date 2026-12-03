@@ -23,7 +23,14 @@ Dán bảng từ `results/summary.md` sau khi chạy `python3 tools/al.py summar
 
 **AP50** đo chất lượng phát hiện của từng lớp ở ngưỡng [IoU](docs/GUIDELINE.md#2-cách-vẽ-box) 0,50. **mAP50** là trung bình AP50 của các lớp có nhãn trong bộ test. Dấu `–` nghĩa là chỉ số chưa xác định, chẳng hạn AP50 của một lớp không có nhãn test.
 
-…
+| Model | Ảnh train | mAP50 | Precision | Recall | F1 | AP50 car | AP50 truck | AP50 pedestrian |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| baseline | 0 | 0.694 | 0.735 | 0.800 | 0.766 | 0.828 | 0.435 | 0.819 |
+| round0 | 20 | 0.735 | 0.824 | 0.778 | 0.800 | 0.876 | 0.535 | 0.795 |
+| round1 | 35 | 0.801 | 0.847 | 0.800 | 0.823 | 0.882 | 0.693 | 0.827 |
+| round2 | 50 | 0.813 | 0.811 | 0.856 | 0.832 | 0.882 | 0.682 | 0.875 |
+
+Cả bốn phase dùng cùng bộ test 30 ảnh (`test_sha256` giống nhau trong mọi `metrics.json`), cùng weight khởi tạo `yolo26n.pt` và cùng cấu hình train.
 
 ## 3. Từng vòng active learning
 
@@ -38,10 +45,10 @@ Nếu đã hoàn thành vòng 3, thêm một dòng vào bảng.
 
 ## 4. Phân tích
 
-- **So sánh model sau train với baseline COCO** (dùng AP50 theo từng lớp nếu có) …
-- Lớp nào cải thiện nhiều nhất, lớp nào kém nhất và vì sao? …
-- **Lỗi theo ID ảnh** (một ví dụ bỏ sót và một ví dụ nhận nhầm nếu có, kèm giả thuyết cho từng lỗi) …
-- Ảnh model chọn khác gì so với ảnh tôi tự chọn ở vòng 0? …
+- **So sánh model sau train với baseline COCO** mAP50 đi từ 0,694 lên 0,813, tăng 0,119. Theo lớp: `car` 0,828 → 0,882, `truck` 0,435 → 0,682, `pedestrian` 0,819 → 0,875. Precision 0,735 → 0,811 và recall 0,800 → 0,856, nghĩa là model vừa bớt vẽ box thừa vừa bớt bỏ sót. Mức tăng dồn phần lớn vào hai vòng đầu (0,694 → 0,735 → 0,801), vòng 2 chỉ thêm 0,012.
+- **Lớp nào cải thiện nhiều nhất, lớp nào kém nhất và vì sao?** `truck` cải thiện nhiều nhất, +0,247. Baseline COCO chia xe theo cách khác: nó gọi pickup và SUV lớn là `truck`, nên trên bộ test của tôi nó vừa bỏ sót xe tải thật vừa vẽ `truck` lên xe con (d19_037, d19_084, d19_184, d19_220 đều là xe tôi gán `car` mà baseline gán `truck`). Train lại dạy model đúng quy ước "pickup thùng chuẩn là car, chỉ thùng kín hoặc thùng chuyên dụng mới là truck", nên lỗi này gần như biến mất. Dù vậy `truck` vẫn là lớp kém nhất (0,682) vì bộ test chỉ có 8 box `truck` so với 74 box `car`: một box sai đã kéo AP50 xuống hơn một phần mười, và tập train cũng chỉ có 17 box `truck` trên tổng 154 box.
+- **Lỗi theo ID ảnh** Bỏ sót: d19_170, xe con ở `(259, 147)–(320, 166)` không có dự đoán nào trùng; đây là xe đỗ nằm ngang trong bóng râm sát hàng cây, baseline cũng bỏ sót đúng xe này, nên giả thuyết là độ tương phản thấp cộng tư thế nhìn ngang hiếm gặp trong 50 ảnh train. Cùng kiểu lỗi ở d19_042: ba xe con nhỏ `(55, 152)`, `(188, 148)`, `(207, 148)` không được phát hiện ở bất kỳ vòng nào, cả ba đều cao 17–21 px, tức sát ngưỡng 16 px tôi đặt. Nhận nhầm: d19_024, model vẽ `car` với độ tin cậy 0,80 và 0,62 lên hai xe mà tôi gán `truck` ở `(80, 145)–(117, 169)` và `(40, 143)–(80, 172)`; đây là ranh giới `car`/`truck` khó nhất trong guideline (van thân kín so với van có kính dọc thân) và tập train có quá ít ví dụ `truck` để model học dứt khoát. Một lỗi thừa khác là d19_070 `(328, 127)–(476, 192)` với độ tin cậy 0,49, vùng này là mảng sáng loá bên phải ảnh.
+- **Ảnh model chọn khác gì so với ảnh tôi tự chọn ở vòng 0?** Vòng 0 tôi để công cụ rút ngẫu nhiên trải đều ba đoạn ghi, nên phần lớn là cảnh đường thoáng, ánh sáng bình thường. Từ vòng 1 model chọn hẳn sang cảnh khó: ngược sáng và hoàng hôn (d19_243, d19_288, d19_012, d19_124), xe tải thùng hở chắn gần hết khung hình (d19_113, d19_119, d19_191), và dãy xe đỗ chồng nhau trong bóng tối (d19_129, d19_238). Hệ quả thấy rõ ở công sức gán nhãn: vòng 1 tôi phải sửa 19 trong 68 box gợi ý, còn vòng 2 chỉ còn 13 trong 30, nhưng trong đó có tới 10 box phải thêm tay vì model vẫn bỏ sót xe trong bóng râm.
 
 Tìm dự đoán theo ID trong `results/roundN/test_predictions.csv`. Trong `preview.jpg`, box xanh là nhãn test và box đỏ là dự đoán. CSV và preview chỉ hiện dự đoán có độ tin cậy từ 0,25. AP50 còn tính dự đoán dưới ngưỡng này.
 
@@ -49,5 +56,5 @@ Nếu `fn = 0` (bỏ sót) hoặc `fp = 0` (nhận nhầm) trong `metrics.json`,
 
 ## 5. Giới hạn
 
-- Bộ test 30 ảnh từ ba đoạn ghi giới hạn cách tôi diễn giải kết quả như thế nào? …
-- Tôi dừng ở vòng nào, vì sao và sẽ làm gì nếu có thêm hai giờ? …
+- **Bộ test 30 ảnh từ ba đoạn ghi giới hạn cách tôi diễn giải kết quả như thế nào?** 30 ảnh chỉ cho 90 box, trong đó `truck` 8 box và `pedestrian` 8 box. Với cỡ mẫu đó, một box đúng hay sai làm AP50 của lớp nhảy khoảng 0,1, nên chênh lệch nhỏ giữa các vòng không có ý nghĩa: `truck` đi 0,693 ở vòng 1 xuống 0,682 ở vòng 2 chỉ là một box, không đủ để kết luận vòng 2 kém hơn. Ba đoạn ghi cũng đều quay ban ngày ở cùng một vùng ngoại ô California, cùng một camera gắn kính lái, nên con số này không nói gì về ảnh ban đêm, trời mưa hay đường phố đông. Ngoài ra chính tôi gán cả nhãn test lẫn nhãn train theo cùng một cách hiểu, nên nếu tôi hiểu sai guideline ở chỗ nào thì model học sai chỗ đó và bộ test cũng chấm sai chỗ đó mà không lộ ra.
+- **Tôi dừng ở vòng nào, vì sao và sẽ làm gì nếu có thêm hai giờ?** Tôi dừng ở vòng 2. Mức tăng đã phẳng: vòng 0 lên 1 được 0,066, còn vòng 1 lên 2 chỉ được 0,012, trong khi mỗi vòng vẫn tốn đúng 15 ảnh gán tay. Có thêm hai giờ tôi sẽ làm ba việc, theo thứ tự. Một, mở rộng bộ test thêm 30 ảnh để các con số `truck` và `pedestrian` bớt nhiễu, vì hiện giờ tôi không phân biệt được cải thiện thật với may rủi. Hai, gán thêm ảnh có xe tải thùng kín và van thân kín, nhắm thẳng vào ranh giới `car`/`truck` đang gây lỗi ở d19_024 và d19_272, thay vì để công cụ chọn theo độ bất định. Ba, chạy lại vòng 2 với một `seed` khác để xem chênh lệch 0,012 có lặp lại không.

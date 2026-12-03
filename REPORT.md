@@ -4,10 +4,18 @@ Giữ các đề mục và điền nội dung vào từng chỗ trống. Nếu c
 
 ## 1. Dữ liệu
 
-- **Weight khởi tạo** …
-- **Số ảnh test và số box theo từng lớp** (`car`, `truck`, `pedestrian`) …
-- **Cách tôi chọn 20 ảnh vòng 0 và lý do** …
-- **Quy ước tôi tự thêm khi gán nhãn** (kèm ID ảnh nếu có) …
+- **Weight khởi tạo** `yolo26n.pt`. Dùng cùng weight này cho vòng 0, vòng 1 và vòng 2 để so sánh được giữa các vòng. Baseline là YOLO26 với trọng số COCO, ánh xạ `car`, `truck`, `person` sang ba lớp của bài.
+- **Số ảnh test và số box theo từng lớp** 30 ảnh, 90 box: `car` 74, `truck` 8, `pedestrian` 8. Bốn ảnh được duyệt với 0 box (d19_035, d19_068, d19_139, d19_267) vì mọi vật trong ảnh đều thấp hơn ngưỡng 16 px hoặc không nhận ra được lớp.
+- **Cách tôi chọn 20 ảnh vòng 0 và lý do** Chạy `python3 tools/al.py init --seed 42`, giữ nguyên danh sách công cụ sinh ra. Công cụ rút ảnh luân phiên qua từng đoạn ghi và bỏ ảnh cách nhau dưới 3 giây trong cùng đoạn, nên 20 ảnh trải đều ba đoạn và không có cặp ảnh gần trùng. Vòng 0 chưa có model nên không có tín hiệu bất định để chọn theo; phủ đều là cách giảm rủi ro nhất. Kết quả: 46 box — `car` 31, `truck` 6, `pedestrian` 9 — và 5 ảnh duyệt với 0 box (d19_039, d19_155, d19_165, d19_195, d19_278).
+- **Quy ước tôi tự thêm khi gán nhãn** (áp dụng giống nhau cho bộ test và mọi vòng train)
+  1. **Xe buýt, xe shuttle, xe nhà di động (RV):** bỏ hẳn, không đổi thành `truck`. Ví dụ d19_156: xe thân trắng dài, có dải kính tối chạy dọc thân, đỗ bên trái ảnh (x ≈ 0–66) bị một cột đèn chia đôi — tôi coi là một vật, loại xe shuttle, nên không gán.
+  2. **Pickup có giá nóc hoặc khung thùng tiêu chuẩn → `car`.** Chỉ chuyển sang `truck` khi thùng lắp thêm cao hơn cabin. Ví dụ d19_037 (test) giữ `car` và kéo cạnh trên lên để ôm khung thùng.
+  3. **Van:** nhìn rõ kính dọc thân hoặc dáng gia đình → `car`; thân kín chở hàng → `truck`; chỉ thấy đuôi và không đủ căn cứ → `car`. Ví dụ d19_197: van trắng có chữ quảng cáo, chỉ thấy mặt sau, gán `car`.
+  4. **Ngưỡng 16 px là ngưỡng cứng, không làm tròn lên.** Các vật đo được 14–15,5 px bị bỏ dù nhìn ra rõ là xe, ví dụ d19_035 (≈15,4 px), d19_068 (≈14,2 px), d19_123 (≈14,3 px), d19_212 (≈14,1 px) ở bộ test và dãy xe đỗ xa trong d19_116, d19_155, d19_165, d19_195, d19_278 ở vòng 0.
+  5. **Vật bị lóa nắng hoặc ngược sáng đến mức không đoán được lớp:** bỏ. Ví dụ d19_064: khối sáng giữa hai xe đỗ ở x ≈ 300–310 không đủ căn cứ để gọi là người hay là phần thân xe, nên không gán. Cùng lý do với vật trắng bị cây che ở x ≈ 405–440 trong d19_197.
+  6. **Dãy xe đỗ chồng nhau:** gán từng xe còn tách được và còn đạt 16 px, box chỉ ôm phần nhìn thấy. Ví dụ d19_064 gán 5 `car`, các xe phía sau hòa thành một khối thì bỏ.
+  7. **Người đứng cạnh xe trong khu công trường vẫn là `pedestrian`.** Ví dụ d19_180 (công nhân áo phản quang) và d19_249 (hai người đứng sau xe tải). Khối tối quanh xe công trường trong d19_137 không tách được thành người riêng nên bỏ.
+  8. **Người mang túi, balo:** box ôm cả đồ mang sát người. Ví dụ d19_249, người bên phải ảnh có túi đeo lệch sang trái thân.
 
 ## 2. Kết quả từng phase
 

@@ -31,7 +31,7 @@ Dùng số ảnh trong `selections/roundN.txt` làm mẫu số. Lấy số box t
 
 | Vòng | Số ảnh đã duyệt / số ảnh được chọn | Số box giữ / chỉnh / đổi lớp / thêm / xóa | ID ảnh bất định tiêu biểu và vì sao model phân vân |
 |---|---:|---|---|
-| round1 | … | … | … |
+| round1 | 15 / 15 | giữ 55 / chỉnh 8 / đổi lớp 1 / thêm 6 / xóa 4 | d19_243 (0,9148): hoàng hôn ngược sáng, dãy xe đỗ hai bên ngã tư, model cho mỗi xe một độ tin cậy quanh 0,5. d19_238 (0,8888): dãy xe đỗ xa bị cháy sáng phía bên kia đường, model vừa thấy vừa không thấy xe SUV trắng và xe bán tải kéo rơ-moóc. d19_113 (0,8668): xe tải thùng hở tối om chắn gần hết khung hình, phần xe phía sau chỉ lộ vài mảnh trắng lóa. |
 | round2 | … | … | … |
 
 Nếu đã hoàn thành vòng 3, thêm một dòng vào bảng.
